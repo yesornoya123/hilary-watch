@@ -1,11 +1,4 @@
 {
   "consecutive_failure_count": 0,
-  "last_morning_report_date": "2026-12-20",
-  "sale_status_words": [
-    "受付前",
-    "受付中",
-    "予定枚数終了",
-    "受付終了",
-    "予定枚数終了"
-  ]
+  "last_morning_report_date": "2026-12-20"
 }

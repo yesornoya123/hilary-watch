@@ -51,8 +51,12 @@ def send_notification_to_phone(title, message, priority=3, tags=None):
 
 def read_sale_status_words_from_eplus_page():
     """
-    e+ のページを開き、6/29 公演の販売状況の言葉をページに出てくる順に並べて返す。
-    例: ["予定枚数終了"]
+    e+ のページを開き、受付ごとの販売状況を「状況（受付期間）」の形で並べて返す。
+    例: ["予定枚数終了（2026/12/20(日)10:00～2027/6/25(金)18:00）"]
+
+    ページ上部には絞り込み用の「受付前 / 受付中 / 予定枚数終了 / 受付終了」という
+    メニューがあるので、そこは拾わず、「受付期間:」から「詳細を表示する」までの
+    ブロックの中だけを見る。
     """
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(headless=True)
@@ -63,18 +67,21 @@ def read_sale_status_words_from_eplus_page():
         browser.close()
 
     print(f"HTTP ステータス: {response.status if response else '不明'}")
-    print(f"ページ本文の先頭: {page_text[:200]!r}")
 
-    # 6/29 公演の部分だけを見る（ページ下部のおすすめ公演などを拾わないため）
-    performance_date_position = page_text.find("6/29")
-    if performance_date_position == -1:
-        raise ValueError("ページに 6/29 の公演情報が見つからない（アクセス拒否かページ構成の変更）")
-    performance_section_text = page_text[performance_date_position:performance_date_position + 3000]
-    print(f"6/29 付近の本文: {page_text[max(0, performance_date_position - 1500):performance_date_position + 3000]!r}")
+    if "ヒラリー" not in page_text:
+        raise ValueError("ページにヒラリー・ハーンの公演情報が見つからない（アクセス拒否かページ構成の変更）")
 
-    sale_status_words = re.findall("|".join(SALE_STATUS_WORDS), performance_section_text)
+    sale_status_words = []
+    status_pattern = "|".join(SALE_STATUS_WORDS)
+    for sale_block in re.finditer(r"受付期間:(.*?)詳細を表示する", page_text, flags=re.DOTALL):
+        sale_block_text = sale_block.group(1)
+        sale_period = sale_block_text.strip().splitlines()[0].strip()
+        status_found = re.search(status_pattern, sale_block_text)
+        status_word = status_found.group(0) if status_found else "状況不明"
+        sale_status_words.append(f"{status_word}（{sale_period}）")
+
     if not sale_status_words:
-        raise ValueError("販売状況の表示が見つからない（ページ構成が変わった可能性）")
+        raise ValueError("受付期間のブロックが見つからない（ページ構成が変わった可能性）")
     return sale_status_words
 
 
@@ -100,7 +107,7 @@ def main():
 
         # 状況が変わったら通知する
         if previous_sale_status_words is not None and sale_status_words != previous_sale_status_words:
-            if "受付中" in sale_status_words:
+            if any(status.startswith("受付中") for status in sale_status_words):
                 send_notification_to_phone(
                     "🎻🔥 ヒラリー・ハーン e+ で受付再開！",
                     f"6/29 東京芸術劇場（メンデルスゾーン）。"
