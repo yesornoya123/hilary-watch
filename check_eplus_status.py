@@ -70,6 +70,7 @@ def read_sale_status_words_from_eplus_page():
     if performance_date_position == -1:
         raise ValueError("ページに 6/29 の公演情報が見つからない（アクセス拒否かページ構成の変更）")
     performance_section_text = page_text[performance_date_position:performance_date_position + 3000]
+    print(f"6/29 付近の本文: {page_text[max(0, performance_date_position - 1500):performance_date_position + 3000]!r}")
 
     sale_status_words = re.findall("|".join(SALE_STATUS_WORDS), performance_section_text)
     if not sale_status_words:
